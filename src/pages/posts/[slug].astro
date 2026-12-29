@@ -458,6 +458,20 @@ const hasHeadings = (post.data.content ?? []).some(
 						el.textContent = "タグはまだありません";
 					}
 				});
+			root
+				.querySelectorAll<HTMLElement>(".widget-recent-posts__date")
+				.forEach((el) => {
+					const raw = (el.textContent ?? "").trim();
+					if (!raw || raw.includes("年")) return;
+					const parsed = new Date(raw);
+					if (!Number.isNaN(parsed.getTime())) {
+						el.textContent = parsed.toLocaleDateString("ja-JP", {
+							year: "numeric",
+							month: "long",
+							day: "numeric",
+						});
+					}
+				});
 		})();
 	</script>
 </Base>
