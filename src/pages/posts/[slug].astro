@@ -13,7 +13,11 @@ import Base from "../../layouts/Base.astro";
 import Byline from "../../components/Byline.astro";
 import PostCard from "../../components/PostCard.astro";
 import { formatDate } from "../../utils/locale";
-import { getReadingTime } from "../../utils/reading-time";
+import {
+	formatReadingTime,
+	formatReadingTimeLong,
+	getReadingTime,
+} from "../../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import "../../styles/prose.css";
 
@@ -31,18 +35,14 @@ if (!post) {
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-// Get featured image URL for OG fallback
-// The image may have src (external) or meta.storageKey (local)
 function getImageUrl(img: unknown): string | undefined {
 	if (!img || typeof img !== "object") return undefined;
 	const image = img as Record<string, unknown>;
-	// Check for direct src
 	if (typeof image.src === "string" && image.src) {
 		return image.src.startsWith("http")
 			? image.src
 			: `${Astro.url.origin}${image.src}`;
 	}
-	// Build from storageKey for local images
 	const meta = image.meta as Record<string, unknown> | undefined;
 	const storageKey =
 		(typeof meta?.storageKey === "string" ? meta.storageKey : undefined) ||
@@ -55,7 +55,6 @@ function getImageUrl(img: unknown): string | undefined {
 const featuredImageUrl = getImageUrl(post.data.featured_image);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 
-// Generate SEO meta from content
 const seo = getSeoMeta(post, {
 	siteTitle,
 	siteUrl: Astro.url.origin,
@@ -63,17 +62,12 @@ const seo = getSeoMeta(post, {
 	defaultOgImage: featuredImageUrl,
 });
 
-// Bylines are already hydrated by getEmDashEntry
 const bylines = post.data.bylines ?? [];
-
-// Get reading time
-const readingTime = getReadingTime(post.data.content);
-
-// This post's tags are already hydrated onto the entry by getEmDashEntry —
-// no extra query needed.
+const readingTimeMinutes = getReadingTime(post.data.content);
+const readingTimeShort = formatReadingTime(readingTimeMinutes);
+const readingTimeLong = formatReadingTimeLong(readingTimeMinutes);
 const tags = post.data.terms?.tag ?? [];
 
-// Fetch a few extra recent posts in case the current post is among them.
 const { entries: recentPosts, cacheHint: recentPostsCacheHint } =
 	await getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
@@ -82,8 +76,6 @@ const { entries: recentPosts, cacheHint: recentPostsCacheHint } =
 if (Astro.cache?.enabled) Astro.cache.set(recentPostsCacheHint);
 const otherPosts = recentPosts.filter((p) => p.id !== post.id).slice(0, 3);
 
-// Single batched query for related-posts tags, rather than one
-// getEntryTerms() call per related post.
 const otherTagsByEntry = await getTermsForEntries(
 	"posts",
 	otherPosts.map((p) => p.data.id),
@@ -100,8 +92,6 @@ const otherPostsWithTags = otherPosts.map((p) => ({
 const publishedAt = post.data.publishedAt ?? null;
 const publishDate = publishedAt ? formatDate(publishedAt, "long") : null;
 
-// The script below builds the table of contents and has the final say; this
-// guess keeps the sidebar from shifting when the page loads.
 const hasHeadings = (post.data.content ?? []).some(
 	(block) =>
 		block._type === "block" &&
@@ -126,37 +116,32 @@ const hasHeadings = (post.data.content ?? []).some(
 		<header class="intro post-header">
 			<div class="frame">
 				<div class="post-header__inner">
-					<a href="/posts" class="arrow-link back-link">
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.75"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M19 12H5"></path>
-							<path d="m12 19-7-7 7-7"></path>
-						</svg>
-						All posts
-					</a>
-					{
-						tags.length > 0 && (
-							<ul class="chips post-header__tags" aria-label="Tags">
-								{tags.map((t) => (
-									<li>
-										<a href={`/tag/${t.slug}`} class="chip">
-											{t.label}
-										</a>
-									</li>
-								))}
-							</ul>
-						)
-					}
+					<nav class="breadcrumb" aria-label="パンくずリスト">
+						<ol>
+							<li><a href="/">ホーム</a></li>
+							<li aria-hidden="true" class="breadcrumb__sep">/</li>
+							<li><a href="/posts">記事一覧</a></li>
+						</ol>
+					</nav>
+
+					<div class="post-header__topline">
+						{
+							publishedAt && (
+								<time
+									class="post-header__date"
+									datetime={publishedAt.toISOString()}
+								>
+									{publishDate}
+								</time>
+							)
+						}
+						<span class="post-header__reading">{readingTimeLong}</span>
+					</div>
+
 					<h1 class="intro__title post-header__title" {...post.edit.title}>
 						{post.data.title}
 					</h1>
+
 					{
 						post.data.excerpt && (
 							<p class="intro__lead post-header__lead" {...post.edit.excerpt}>
@@ -164,19 +149,28 @@ const hasHeadings = (post.data.content ?? []).some(
 							</p>
 						)
 					}
-					<div class="post-header__meta">
-						<Byline bylines={bylines} layout="inline" max={2} size="md" />
-						<p class="post-header__dateline">
-							{
-								publishedAt && (
-									<time datetime={publishedAt.toISOString()}>
-										{publishDate}
-									</time>
-								)
-							}
-							<span>{readingTime} min read</span>
-						</p>
-					</div>
+
+					{
+						tags.length > 0 && (
+							<ul class="chips post-header__tags" aria-label="タグ">
+								{tags.map((t) => (
+									<li>
+										<a href={`/tag/${t.slug}`} class="chip">
+											#{t.label}
+										</a>
+									</li>
+								))}
+							</ul>
+						)
+					}
+
+					{
+						bylines.length > 0 && (
+							<div class="post-header__meta">
+								<Byline bylines={bylines} layout="inline" max={2} size="md" />
+							</div>
+						)
+					}
 				</div>
 			</div>
 		</header>
@@ -188,7 +182,7 @@ const hasHeadings = (post.data.content ?? []).some(
 						<div class="post-hero__media" {...post.edit.featured_image}>
 							<Image
 								image={post.data.featured_image}
-								sizes="(min-width: 1264px) 1136px, 92vw"
+								sizes="(min-width: 1024px) 960px, 94vw"
 								priority
 							/>
 						</div>
@@ -204,9 +198,7 @@ const hasHeadings = (post.data.content ?? []).some(
 						{
 							bylines.length > 0 && (
 								<div class="post-fact">
-									<dt class="eyebrow">
-										{bylines.length === 1 ? "Author" : "Authors"}
-									</dt>
+									<dt class="eyebrow">パーソナリティ</dt>
 									<dd>
 										<Byline bylines={bylines} layout="list" />
 									</dd>
@@ -216,7 +208,7 @@ const hasHeadings = (post.data.content ?? []).some(
 						{
 							publishedAt && (
 								<div class="post-fact">
-									<dt class="eyebrow">Published</dt>
+									<dt class="eyebrow">公開日</dt>
 									<dd>
 										<time datetime={publishedAt.toISOString()}>
 											{publishDate}
@@ -226,10 +218,25 @@ const hasHeadings = (post.data.content ?? []).some(
 							)
 						}
 						<div class="post-fact">
-							<dt class="eyebrow">Reading time</dt>
-							<dd>{readingTime} min</dd>
+							<dt class="eyebrow">読了目安</dt>
+							<dd>{readingTimeShort}</dd>
 						</div>
 					</dl>
+					<a href="/posts" class="arrow-link post-meta__back">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M19 12H5"></path>
+							<path d="m12 19-7-7 7-7"></path>
+						</svg>
+						記事一覧へ戻る
+					</a>
 				</div>
 
 				<div class="post-main">
@@ -237,10 +244,57 @@ const hasHeadings = (post.data.content ?? []).some(
 						<PortableText value={post.data.content} />
 					</div>
 
+					<div class="post-back-bar">
+						<a href="/posts" class="btn btn--ghost">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M19 12H5"></path>
+								<path d="m12 19-7-7 7-7"></path>
+							</svg>
+							記事一覧へ戻る
+						</a>
+					</div>
+
 					<section class="post-comments" aria-labelledby="comments-title">
-						<h2 id="comments-title" class="eyebrow">Discussion</h2>
-						<Comments collection="posts" contentId={post.data.id} threaded />
-						<CommentForm collection="posts" contentId={post.data.id} />
+						<h2 id="comments-title" class="eyebrow">コメント</h2>
+						<Comments
+							collection="posts"
+							contentId={post.data.id}
+							threaded
+							locale="ja-JP"
+							labels={{
+								heading: (count) =>
+									count === 0
+										? "まだコメントはありません"
+										: `${count}件のコメント`,
+								member: "メンバー",
+								like: "いいね",
+							}}
+						/>
+						<CommentForm
+							collection="posts"
+							contentId={post.data.id}
+							labels={{
+								name: "お名前",
+								email: "メールアドレス",
+								comment: "コメント",
+								submit: "コメントを投稿",
+								submitting: "送信中...",
+								published: "コメントを投稿しました。",
+								pending:
+									"コメントを受け付けました。承認後に公開されます。",
+								error: "コメントの投稿に失敗しました。",
+								networkError:
+									"通信エラーが発生しました。時間をおいて再度お試しください。",
+							}}
+						/>
 					</section>
 				</div>
 
@@ -251,12 +305,12 @@ const hasHeadings = (post.data.content ?? []).some(
 						hidden={!hasHeadings}
 						data-toc
 					>
-						<h2 id="toc-title" class="eyebrow">On this page</h2>
+						<h2 id="toc-title" class="eyebrow">目次</h2>
 						<ol class="toc__list" data-toc-list></ol>
 					</nav>
 
 					<aside class="post-widgets" aria-labelledby="widgets-title">
-						<h2 id="widgets-title" class="sr-only">More from the blog</h2>
+						<h2 id="widgets-title" class="sr-only">サイドバー情報</h2>
 						<WidgetArea name="sidebar" />
 					</aside>
 				</div>
@@ -270,15 +324,15 @@ const hasHeadings = (post.data.content ?? []).some(
 				<div class="frame related">
 					<div class="section-head">
 						<h2 id="continue-reading" class="section-head__title">
-							Continue reading
+							あわせて読みたい
 						</h2>
 						<a href="/posts" class="arrow-link">
-							All posts
+							記事一覧を見る
 							<svg
 								viewBox="0 0 24 24"
 								fill="none"
 								stroke="currentColor"
-								stroke-width="1.75"
+								stroke-width="1.8"
 								stroke-linecap="round"
 								stroke-linejoin="round"
 								aria-hidden="true"
@@ -339,7 +393,6 @@ const hasHeadings = (post.data.content ?? []).some(
 				links.set(heading, link);
 			});
 
-			// Mark the section currently in view
 			const setCurrent = (link: HTMLAnchorElement) => {
 				for (const other of links.values()) {
 					other.removeAttribute("aria-current");
@@ -356,47 +409,137 @@ const hasHeadings = (post.data.content ?? []).some(
 						if (link && entry.isIntersecting) setCurrent(link);
 					}
 				},
-				{ rootMargin: "-80px 0px -80% 0px" },
+				{ rootMargin: "-80px 0px -75% 0px" },
 			);
 
 			headings.forEach((heading) => observer.observe(heading));
 		}
 
 		buildToc();
+
+		// Localize default EmDash starter English sidebar widget titles/labels
+		(function localizeSidebarWidgets() {
+			const root = document.querySelector(".post-widgets");
+			if (!root) return;
+			const titleMap: Record<string, string> = {
+				search: "記事を検索",
+				categories: "カテゴリー",
+				tags: "タグ",
+				"recent posts": "最新の記事",
+				archives: "月別アーカイブ",
+			};
+			root.querySelectorAll<HTMLElement>(".widget__title").forEach((el) => {
+				const key = (el.textContent ?? "").trim().toLowerCase();
+				if (titleMap[key]) el.textContent = titleMap[key];
+			});
+			root
+				.querySelectorAll<HTMLInputElement>(".widget-search__input")
+				.forEach((input) => {
+					if (input.placeholder === "Search...") {
+						input.placeholder = "記事を検索";
+					}
+				});
+			root
+				.querySelectorAll<HTMLButtonElement>(".widget-search__button")
+				.forEach((btn) => {
+					if ((btn.textContent ?? "").trim().toLowerCase() === "search") {
+						btn.textContent = "検索";
+					}
+				});
+			root
+				.querySelectorAll<HTMLElement>(
+					".widget-categories__empty, .widget-tags__empty",
+				)
+				.forEach((el) => {
+					const txt = (el.textContent ?? "").trim().toLowerCase();
+					if (txt === "no categories yet") {
+						el.textContent = "カテゴリーはまだありません";
+					} else if (txt === "no tags yet") {
+						el.textContent = "タグはまだありません";
+					}
+				});
+		})();
 	</script>
 </Base>
 
 <style>
 	/* Header */
 	.post-header {
-		padding-block: clamp(2rem, 1.25rem + 3vw, 4rem)
-			clamp(2.5rem, 1.75rem + 2.5vw, 3.5rem);
+		padding-block: clamp(1.2rem, 0.85rem + 1.1vw, 1.75rem)
+			clamp(1.1rem, 0.85rem + 0.9vw, 1.5rem);
 	}
 
 	.post-header__inner {
-		max-width: var(--content-width);
+		max-width: 760px;
 		margin-inline: auto;
 	}
 
-	.back-link {
-		margin-block-end: clamp(2rem, 1.5rem + 2vw, 3rem);
+	.breadcrumb {
+		margin-bottom: var(--spacing-4);
 	}
 
-	.back-link:hover svg {
-		translate: -2px 0;
+	.breadcrumb ol {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+		list-style: none;
+		font-size: var(--font-size-xs);
+		color: var(--color-muted);
 	}
 
-	.back-link:hover svg:dir(rtl) {
-		translate: 2px 0;
+	.breadcrumb a {
+		color: var(--color-text-secondary);
+		text-decoration: none;
+		font-weight: 500;
 	}
 
-	.post-header__tags {
-		margin-block-end: var(--spacing-5);
+	.breadcrumb a:hover {
+		color: var(--color-brand);
+		text-decoration: underline;
+	}
+
+	.breadcrumb__sep {
+		color: var(--color-border-strong);
+	}
+
+	.post-header__topline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.85rem;
+		margin-bottom: var(--spacing-3);
+		font-size: var(--font-size-sm);
+		color: var(--color-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.post-header__date {
+		font-weight: 600;
+		color: var(--color-brand);
+	}
+
+	.post-header__reading::before {
+		content: "·";
+		margin-inline-end: 0.85rem;
+		color: var(--color-border-strong);
+	}
+
+	.post-header__title {
+		font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem);
+		line-height: 1.32;
+		letter-spacing: -0.015em;
 	}
 
 	.post-header__lead {
-		font-size: var(--font-size-xl);
-		line-height: var(--leading-normal);
+		margin-top: var(--spacing-3);
+		font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.075rem);
+		line-height: 1.75;
+		max-width: 68ch;
+	}
+
+	.post-header__tags {
+		margin-top: var(--spacing-4);
 	}
 
 	.post-header__meta {
@@ -405,41 +548,23 @@ const hasHeadings = (post.data.content ?? []).some(
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--spacing-3) var(--spacing-5);
-		margin-block-start: var(--spacing-8);
+		margin-top: var(--spacing-5);
 	}
 
-	/* The meta rail is hidden at these widths, so names wrap instead of truncating */
-	.post-header__meta :global(.byline__names) {
-		overflow: visible;
-		white-space: normal;
-	}
-
-	.post-header__dateline {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: var(--spacing-2);
-		font-size: var(--font-size-sm);
-		color: var(--color-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.post-header__dateline > * + *::before {
-		content: "·";
-		content: "·" / "";
-		margin-inline-end: var(--spacing-2);
-	}
-
-	/* Featured image */
+	/* Featured image: exact 1200x630 ratio, rounded + soft shadow */
 	.post-hero {
-		padding-block: clamp(1rem, 0.5rem + 2vw, 2rem);
+		padding-block: clamp(0.85rem, 0.6rem + 0.9vw, 1.25rem);
 	}
 
 	.post-hero__media {
 		position: relative;
 		overflow: hidden;
-		aspect-ratio: 2 / 1;
+		max-width: 760px;
+		margin-inline: auto;
+		aspect-ratio: 1200 / 630;
 		border-radius: var(--radius-xl);
-		background: var(--color-fill);
+		background: var(--radio-deep-start);
+		box-shadow: var(--shadow-lg);
 	}
 
 	.post-hero__media::after {
@@ -459,11 +584,11 @@ const hasHeadings = (post.data.content ?? []).some(
 		object-fit: cover;
 	}
 
-	/* Body: one reading column, widgets after the comments */
+	/* Body layout */
 	.post-layout {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		row-gap: var(--spacing-16);
+		row-gap: var(--spacing-12);
 	}
 
 	.post-meta,
@@ -482,14 +607,22 @@ const hasHeadings = (post.data.content ?? []).some(
 		overflow-wrap: anywhere;
 	}
 
-	/* Meta rail */
+	.post-back-bar {
+		display: flex;
+		align-items: center;
+		margin-top: var(--spacing-10);
+		padding-top: var(--spacing-6);
+		border-top: 1px solid var(--color-border);
+	}
+
+	/* Left meta rail */
 	.post-facts {
 		display: grid;
-		gap: var(--spacing-8);
+		gap: var(--spacing-6);
 	}
 
 	.post-fact dt {
-		margin-block-end: var(--spacing-3);
+		margin-block-end: var(--spacing-2);
 	}
 
 	.post-fact dd {
@@ -498,9 +631,19 @@ const hasHeadings = (post.data.content ?? []).some(
 		font-variant-numeric: tabular-nums;
 	}
 
+	.post-meta__back {
+		margin-top: var(--spacing-8);
+		padding-top: var(--spacing-5);
+		border-top: 1px solid var(--color-border);
+	}
+
+	.post-meta__back:hover svg {
+		translate: -2px 0;
+	}
+
 	/* Table of contents */
 	.toc h2 {
-		margin-block-end: var(--spacing-4);
+		margin-block-end: var(--spacing-3);
 	}
 
 	.toc__list {
@@ -516,7 +659,7 @@ const hasHeadings = (post.data.content ?? []).some(
 		border-inline-start: 2px solid transparent;
 		color: var(--color-muted);
 		font-size: var(--font-size-sm);
-		line-height: var(--leading-snug);
+		line-height: 1.45;
 		text-decoration: none;
 		transition:
 			color var(--transition-fast),
@@ -524,7 +667,8 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	.toc :global(.toc__item--nested .toc__link) {
-		padding-inline-start: var(--spacing-6);
+		padding-inline-start: var(--spacing-5);
+		font-size: var(--font-size-xs);
 	}
 
 	.toc :global(.toc__link:hover) {
@@ -532,15 +676,12 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	.toc :global(.toc__link[aria-current="true"]) {
-		border-inline-start-color: var(--color-text);
-		color: var(--color-text);
+		border-inline-start-color: var(--color-brand);
+		color: var(--color-brand);
+		font-weight: 600;
 	}
 
 	@media (min-width: 1100px) {
-		.post-header__inner {
-			max-width: none;
-		}
-
 		.post-header__meta {
 			display: none;
 		}
@@ -558,7 +699,7 @@ const hasHeadings = (post.data.content ?? []).some(
 		.post-meta,
 		.post-rail {
 			position: sticky;
-			top: calc(var(--nav-height) + var(--spacing-8));
+			top: calc(var(--nav-height) + var(--spacing-6));
 		}
 
 		.post-meta {
@@ -569,14 +710,13 @@ const hasHeadings = (post.data.content ?? []).some(
 			max-width: none;
 		}
 
-		/* A rail taller than the viewport scrolls on its own, so every widget stays reachable */
 		.post-rail {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
-			gap: var(--spacing-10);
+			gap: var(--spacing-8);
 			max-width: none;
-			max-height: calc(100vh - var(--nav-height) - var(--spacing-16));
-			max-height: calc(100dvh - var(--nav-height) - var(--spacing-16));
+			max-height: calc(100vh - var(--nav-height) - var(--spacing-12));
+			max-height: calc(100dvh - var(--nav-height) - var(--spacing-12));
 			margin: calc(-1 * var(--spacing-1));
 			padding: var(--spacing-1);
 			overflow-y: auto;
@@ -594,8 +734,8 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	/* Comments */
 	.post-comments {
-		margin-block-start: var(--spacing-16);
-		padding-block-start: var(--spacing-10);
+		margin-block-start: var(--spacing-12);
+		padding-block-start: var(--spacing-8);
 		border-block-start: 1px solid var(--color-border);
 	}
 
@@ -609,13 +749,13 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-comments :global(.ec-comments) {
 		--ec-comment-border: 1px solid var(--color-border);
-		--ec-comment-gap: var(--spacing-6);
+		--ec-comment-gap: var(--spacing-5);
 		--ec-comment-indent: var(--spacing-5);
 	}
 
 	.post-comments :global(.ec-comments-heading) {
-		margin-block-end: var(--spacing-8);
-		font-size: var(--font-size-2xl);
+		margin-block-end: var(--spacing-6);
+		font-size: var(--font-size-xl);
 	}
 
 	.post-comments :global(.ec-comment-header) {
@@ -624,6 +764,7 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-comments :global(.ec-comment-author) {
 		font-size: var(--font-size-sm);
+		font-weight: 600;
 		color: var(--color-text);
 	}
 
@@ -635,22 +776,21 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	.post-comments :global(.ec-comment-body) {
-		line-height: var(--leading-relaxed);
+		line-height: 1.75;
 		color: var(--color-text);
 	}
 
 	.post-comments :global(.ec-comment-replies) {
 		padding-left: 0;
 		padding-inline-start: var(--ec-comment-indent);
-		border-inline-start: 1px solid var(--color-border);
+		border-inline-start: 2px solid var(--color-brand-border);
 	}
 
-	/* Clipping keeps the form's off-screen honeypot from widening RTL pages */
 	.post-comments :global(.ec-comment-form) {
 		position: relative;
 		overflow: clip;
-		margin-block-start: var(--spacing-8);
-		padding: clamp(1rem, 0.5rem + 2vw, 1.5rem);
+		margin-block-start: var(--spacing-6);
+		padding: clamp(1.1rem, 0.7rem + 1.5vw, 1.5rem);
 		border-radius: var(--radius-xl);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-card);
@@ -658,7 +798,7 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-comments :global(.ec-comment-form-field span) {
 		font-size: var(--font-size-sm);
-		font-weight: 500;
+		font-weight: 600;
 		color: var(--color-text);
 	}
 
@@ -681,7 +821,7 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-comments :global(.ec-comment-form .ec-comment-form-field textarea) {
 		min-height: 7.5rem;
-		line-height: var(--leading-normal);
+		line-height: 1.65;
 		resize: vertical;
 	}
 
@@ -697,7 +837,7 @@ const hasHeadings = (post.data.content ?? []).some(
 			.ec-comment-form .ec-comment-form-field :is(input, textarea):focus
 		) {
 		outline: 2px solid transparent;
-		border-color: var(--color-muted);
+		border-color: var(--color-brand);
 		box-shadow: 0 0 0 3px var(--color-brand-ring);
 	}
 
@@ -706,11 +846,6 @@ const hasHeadings = (post.data.content ?? []).some(
 		border-radius: var(--radius);
 		background: var(--color-fill);
 		color: var(--color-text-secondary);
-	}
-
-	.post-comments :global(.ec-comment-user-email::before) {
-		margin-right: 0;
-		margin-inline-end: var(--spacing-2);
 	}
 
 	.post-comments :global(.ec-comment-form-submit) {
@@ -724,7 +859,7 @@ const hasHeadings = (post.data.content ?? []).some(
 		background: var(--color-brand);
 		color: var(--color-on-brand);
 		font-size: var(--font-size-sm);
-		font-weight: 500;
+		font-weight: 600;
 		line-height: 1;
 		transition:
 			background-color var(--transition-fast),
@@ -733,15 +868,6 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-comments :global(.ec-comment-form-submit:hover:not(:disabled)) {
 		background: var(--color-brand-hover);
-	}
-
-	.post-comments :global(.ec-comment-form-submit:active:not(:disabled)) {
-		scale: 0.96;
-	}
-
-	.post-comments :global(.ec-comment-form-submit:focus-visible) {
-		outline: 2px solid var(--color-brand);
-		outline-offset: 2px;
 	}
 
 	/* Sidebar widgets */
@@ -756,11 +882,10 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	.post-widgets {
-		padding-block-start: var(--spacing-10);
+		padding-block-start: var(--spacing-8);
 		border-block-start: 1px solid var(--color-border);
 	}
 
-	/* Columns rather than a grid, so short widgets don't leave holes beside tall ones */
 	.post-widgets :global(.widget-area) {
 		columns: 15rem 2;
 		column-gap: var(--spacing-8);
@@ -768,7 +893,7 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-widgets :global(.widget) {
 		min-width: 0;
-		margin-block-end: var(--spacing-10);
+		margin-block-end: var(--spacing-8);
 		font-size: var(--font-size-sm);
 		break-inside: avoid;
 	}
@@ -777,24 +902,20 @@ const hasHeadings = (post.data.content ?? []).some(
 		margin-block-end: var(--spacing-3);
 		font-family: var(--font-mono);
 		font-size: var(--font-size-label);
-		font-weight: 500;
+		font-weight: 600;
 		line-height: var(--leading-snug);
 		letter-spacing: var(--tracking-wider);
 		text-transform: uppercase;
-		color: var(--color-muted);
+		color: var(--color-brand);
 	}
 
 	.post-widgets :global(.widget__content) {
-		line-height: var(--leading-normal);
+		line-height: 1.6;
 		color: var(--color-text-secondary);
 	}
 
 	.post-widgets :global(.widget__content ul) {
 		list-style: none;
-	}
-
-	.post-widgets :global(.widget__content p + p) {
-		margin-block-start: var(--spacing-3);
 	}
 
 	.post-widgets :global(.widget__menu ul) {
@@ -811,7 +932,7 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-widgets
 		:global(:is(.widget__menu, .widget-categories, .widget-archives) a:hover) {
-		color: var(--color-text);
+		color: var(--color-brand);
 	}
 
 	.post-widgets :global(.widget-search) {
@@ -829,22 +950,11 @@ const hasHeadings = (post.data.content ?? []).some(
 		color: var(--color-text);
 		font: inherit;
 		appearance: none;
-		transition:
-			border-color var(--transition-fast),
-			box-shadow var(--transition-fast);
-	}
-
-	.post-widgets :global(.widget-search__input::placeholder) {
-		color: var(--color-muted);
-	}
-
-	.post-widgets :global(.widget-search__input:hover) {
-		border-color: var(--color-border-strong);
 	}
 
 	.post-widgets :global(.widget-search__input:focus) {
 		outline: 2px solid transparent;
-		border-color: var(--color-muted);
+		border-color: var(--color-brand);
 		box-shadow: 0 0 0 3px var(--color-brand-ring);
 	}
 
@@ -856,20 +966,12 @@ const hasHeadings = (post.data.content ?? []).some(
 		padding-inline: var(--spacing-3);
 		border: 0;
 		border-radius: var(--radius-full);
-		background: var(--color-fill);
-		color: var(--color-text-secondary);
+		background: var(--color-brand-soft);
+		color: var(--color-brand);
 		font: inherit;
 		font-size: var(--font-size-xs);
-		font-weight: 500;
+		font-weight: 600;
 		cursor: pointer;
-		transition:
-			background-color var(--transition-fast),
-			color var(--transition-fast);
-	}
-
-	.post-widgets :global(.widget-search__button:hover) {
-		background: var(--color-fill-strong);
-		color: var(--color-text);
 	}
 
 	.post-widgets :global(:is(.widget-categories, .widget-archives)) {
@@ -894,20 +996,10 @@ const hasHeadings = (post.data.content ?? []).some(
 		font-variant-numeric: tabular-nums;
 	}
 
-	.post-widgets :global(:is(.widget-categories__empty, .widget-tags__empty)) {
-		color: var(--color-muted);
-	}
-
 	.post-widgets :global(.widget-tags__cloud) {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-	}
-
-	.post-widgets :global(.widget-tags__cloud li) {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--spacing-1);
 	}
 
 	.post-widgets :global(.widget-tags__link) {
@@ -916,26 +1008,23 @@ const hasHeadings = (post.data.content ?? []).some(
 		min-height: 26px;
 		padding: 2px 10px;
 		border-radius: var(--radius-full);
-		background: var(--color-surface);
+		background: var(--color-fill);
 		box-shadow: inset 0 0 0 1px var(--color-border);
 		font-size: var(--font-size-xs);
 		font-weight: 500;
-		line-height: 1.3;
 		color: var(--color-text-secondary);
 		text-decoration: none;
-		transition:
-			color var(--transition-fast),
-			box-shadow var(--transition-fast);
 	}
 
 	.post-widgets :global(.widget-tags__link:hover) {
-		color: var(--color-text);
-		box-shadow: inset 0 0 0 1px var(--color-border-strong);
+		color: var(--color-brand);
+		background: var(--color-brand-soft);
+		box-shadow: inset 0 0 0 1px var(--color-brand-border);
 	}
 
 	.post-widgets :global(.widget-recent-posts) {
 		display: grid;
-		gap: var(--spacing-4);
+		gap: var(--spacing-3);
 	}
 
 	.post-widgets :global(.widget-recent-posts li) {
@@ -945,15 +1034,15 @@ const hasHeadings = (post.data.content ?? []).some(
 
 	.post-widgets
 		:global(.widget-recent-posts li:has(> .widget-recent-posts__thumbnail)) {
-		grid-template-columns: 40px minmax(0, 1fr);
+		grid-template-columns: 52px minmax(0, 1fr);
 		align-items: center;
 		column-gap: var(--spacing-3);
 	}
 
 	.post-widgets :global(.widget-recent-posts__thumbnail) {
 		grid-row: span 2;
-		width: 40px;
-		height: 40px;
+		width: 52px;
+		height: 30px;
 		border-radius: var(--radius-sm);
 		object-fit: cover;
 		outline: 1px solid var(--color-media-outline);
@@ -961,37 +1050,20 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	.post-widgets :global(.widget-recent-posts__link) {
-		font-weight: 500;
-		line-height: var(--leading-snug);
+		font-weight: 600;
+		line-height: 1.4;
 		color: var(--color-text);
-		text-decoration-line: underline;
-		text-decoration-color: transparent;
+		text-decoration: none;
 	}
 
 	.post-widgets :global(.widget-recent-posts__link:hover) {
-		text-decoration-color: currentColor;
+		color: var(--color-brand);
 	}
 
 	.post-widgets :global(.widget-recent-posts__date) {
 		font-size: var(--font-size-xs);
 		color: var(--color-muted);
 		font-variant-numeric: tabular-nums;
-	}
-
-	/* Continue reading */
-	.related {
-		container-type: inline-size;
-	}
-
-	.related .post-grid {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-	}
-
-	/* At two columns the third card would sit alone on its own row */
-	@container (min-width: 31.5rem) and (max-width: 47.99rem) {
-		.related .post-grid > :global(:nth-child(3)) {
-			display: none;
-		}
 	}
 
 	@media (min-width: 1100px) {
@@ -1010,17 +1082,8 @@ const hasHeadings = (post.data.content ?? []).some(
 	}
 
 	@media (max-width: 720px) {
-		.post-header__lead {
-			font-size: var(--font-size-lg);
-		}
-
 		.post-hero__media {
-			aspect-ratio: 16 / 9;
 			border-radius: var(--radius-lg);
-		}
-
-		.post-widgets :global(.widget-search__input) {
-			font-size: var(--font-size-base);
 		}
 	}
 </style>

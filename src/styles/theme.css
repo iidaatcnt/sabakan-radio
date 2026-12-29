@@ -1,34 +1,156 @@
 /*
-  theme.css -- your theme overrides. This is the file to edit to
-  retheme the site.
-
-  Every design token lives in src/styles/tokens.css (colors, type
-  scale, spacing, layout, shadows) with its default value. Override any
-  of them here: declarations in this file are unlayered, so they always
-  beat the @layer base defaults in tokens.css.
-
-  Colors are defined with light-dark(). Overriding with a plain color
-  changes light and dark mode at once; use light-dark(<light>, <dark>)
-  to set different values per mode.
-
-  Set the three brand tokens together, as in the example below:
-  --color-on-brand defaults to near-black in dark mode.
-
-  Webfonts are loaded in astro.config.mjs (--font-body, --font-mono).
-  Swap the loaded font there; use overrides here for system fonts or a
-  separate heading face.
-
-  Example:
-
-  :root {
-    --color-brand: light-dark(#0f766e, #2dd4bf);
-    --color-brand-hover: light-dark(#115e59, #5eead4);
-    --color-on-brand: light-dark(#ffffff, #0a0a0a);
-    --font-heading: "Iowan Old Style", Georgia, serif;
-    --radius-lg: 18px;
-    --radius-xl: 24px;
-  }
+  theme.css -- 未来にモテるITライフ (Deep Green × Emerald Tech Radio Theme)
+  Unlayered overrides that take precedence over @layer base in tokens.css.
 */
 
 :root {
+	color-scheme: light dark;
+
+	/* Typography: Noto Sans JP + JetBrains Mono */
+	--font-body:
+		"Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+		"BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, -apple-system,
+		sans-serif;
+	--font-heading: var(--font-body);
+	--font-mono:
+		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+
+	--font-weight-heading: 700;
+	--font-weight-display: 800;
+
+	/* Japanese-friendly leading and tracking */
+	--leading-tight: 1.25;
+	--leading-snug: 1.45;
+	--leading-normal: 1.7;
+	--leading-relaxed: 1.85;
+	--tracking-tight: -0.02em;
+	--tracking-snug: -0.01em;
+	--tracking-wider: 0.06em;
+
+	--font-size-display: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem);
+
+	/* Palette: Deep Green × Emerald (Light / Dark) */
+	--color-bg: light-dark(#f7faf8, #061411);
+	--color-surface: light-dark(#ffffff, #0b1f1a);
+	--color-surface-elevated: light-dark(#ffffff, #0f2922);
+	--color-fill: light-dark(#edf4f0, #102b24);
+	--color-fill-strong: light-dark(#deece5, #183d33);
+	--color-bg-subtle: var(--color-fill);
+
+	--color-text: light-dark(#0f241e, #e9f5f0);
+	--color-text-secondary: light-dark(#3d5a50, #b3d2c6);
+	--color-muted: light-dark(#527267, #7fa89a);
+
+	--color-border: light-dark(#dce9e2, #17362d);
+	--color-border-subtle: light-dark(#ebf3ee, #112a23);
+	--color-border-strong: light-dark(#b8d2c6, #265446);
+	--color-ring: light-dark(rgb(15 36 30 / 0.08), rgb(191 232 216 / 0.1));
+	--color-media-outline: light-dark(
+		rgb(15 36 30 / 0.1),
+		rgb(191 232 216 / 0.12)
+	);
+
+	--color-shadow: light-dark(rgb(7 51 42 / 0.06), rgb(0 0 0 / 0.35));
+	--color-shadow-strong: light-dark(rgb(7 51 42 / 0.14), rgb(0 0 0 / 0.55));
+
+	/* WCAG AA brand/link color in light mode (#0D7A58), luminous emerald in dark (#2EE6A8) */
+	--color-brand: light-dark(#0d7a58, #2ee6a8);
+	--color-brand-hover: light-dark(#095e44, #5cf0bf);
+	--color-on-brand: light-dark(#ffffff, #05231b);
+	--color-brand-soft: light-dark(#e6f6ef, rgb(46 230 168 / 0.12));
+	--color-brand-border: light-dark(#b2e3ce, rgb(46 230 168 / 0.3));
+	--color-brand-ring: color-mix(in srgb, var(--color-brand) 22%, transparent);
+
+	/* Constant deep-radio tokens (for hero & fallback covers) */
+	--radio-deep-start: #07332a;
+	--radio-deep-mid: #0a4637;
+	--radio-deep-end: #0e5c46;
+	--radio-emerald: #2ee6a8;
+	--radio-mint: #bfe8d8;
+
+	/* EmDash search theming */
+	--emdash-search-bg: var(--color-surface);
+	--emdash-search-text: var(--color-text);
+	--emdash-search-muted: var(--color-muted);
+	--emdash-search-border: var(--color-border);
+	--emdash-search-hover: var(--color-fill);
+	--emdash-search-highlight: var(--color-brand);
+
+	/* Layout refinements */
+	--content-width: 700px;
+	--wide-width: 1200px;
+	--nav-height: 64px;
+	--radius-lg: 12px;
+	--radius-xl: 18px;
+	--card-padding: 0px;
+
+	--shadow-card:
+		0 0 0 1px var(--color-ring), 0 1px 2px var(--color-shadow),
+		0 6px 18px -6px var(--color-shadow);
+	--shadow-card-hover:
+		0 0 0 1px var(--color-brand-border), 0 4px 10px var(--color-shadow),
+		0 18px 34px -14px var(--color-shadow-strong);
+	--shadow-lg:
+		0 0 0 1px var(--color-ring), 0 18px 40px -12px var(--color-shadow-strong);
+}
+
+@supports (color: light-dark(#000, #fff)) {
+	:root.light {
+		color-scheme: light;
+	}
+
+	:root.dark {
+		color-scheme: dark;
+	}
+}
+
+@supports not (color: light-dark(#000, #fff)) {
+	:root {
+		color-scheme: light;
+		--color-bg: #f7faf8;
+		--color-surface: #ffffff;
+		--color-surface-elevated: #ffffff;
+		--color-fill: #edf4f0;
+		--color-fill-strong: #deece5;
+		--color-text: #0f241e;
+		--color-text-secondary: #3d5a50;
+		--color-muted: #527267;
+		--color-border: #dce9e2;
+		--color-border-subtle: #ebf3ee;
+		--color-border-strong: #b8d2c6;
+		--color-ring: rgb(15 36 30 / 0.08);
+		--color-media-outline: rgb(15 36 30 / 0.1);
+		--color-shadow: rgb(7 51 42 / 0.06);
+		--color-shadow-strong: rgb(7 51 42 / 0.14);
+		--color-brand: #0d7a58;
+		--color-brand-hover: #095e44;
+		--color-on-brand: #ffffff;
+		--color-brand-soft: #e6f6ef;
+		--color-brand-border: #b2e3ce;
+	}
+
+	:root.dark {
+		color-scheme: dark;
+		--color-bg: #061411;
+		--color-surface: #0b1f1a;
+		--color-surface-elevated: #0f2922;
+		--color-fill: #102b24;
+		--color-fill-strong: #183d33;
+		--color-text: #e9f5f0;
+		--color-text-secondary: #b3d2c6;
+		--color-muted: #7fa89a;
+		--color-border: #17362d;
+		--color-border-subtle: #112a23;
+		--color-border-strong: #265446;
+		--color-ring: rgb(191 232 216 / 0.1);
+		--color-media-outline: rgb(191 232 216 / 0.12);
+		--color-shadow: rgb(0 0 0 / 0.35);
+		--color-shadow-strong: rgb(0 0 0 / 0.55);
+		--color-brand: #2ee6a8;
+		--color-brand-hover: #5cf0bf;
+		--color-on-brand: #05231b;
+		--color-brand-soft: rgb(46 230 168 / 0.12);
+		--color-brand-border: rgb(46 230 168 / 0.3);
+	}
 }

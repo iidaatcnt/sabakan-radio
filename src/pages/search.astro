@@ -6,10 +6,6 @@ import Base from "../layouts/Base.astro";
 
 const query = Astro.url.searchParams.get("q")?.trim() || "";
 
-// Use the FTS-backed search() API instead of loading every post and
-// filtering in JS. FTS scales as the post count grows, returns ranked
-// results, and handles tokenization/stemming. Templates that grep all
-// post bodies in JS quickly become unusable past a few hundred posts.
 let searchResponse: SearchResponse = { items: [] };
 let searchUnavailable = false;
 if (query) {
@@ -31,11 +27,8 @@ function escapeHtml(text: string) {
 		.replaceAll("'", "&#39;");
 }
 
-// The snippet is cut from the first indexed field, which for posts is the
-// title. When it is the whole title, show its highlights in the heading
-// instead of repeating the title underneath.
 const rows = results.map((result) => {
-	const title = result.title ?? "Untitled";
+	const title = result.title ?? "無題の記事";
 	const snippetIsTitle =
 		result.snippet?.replaceAll("<mark>", "").replaceAll("</mark>", "") ===
 		escapeHtml(title);
@@ -48,33 +41,33 @@ const rows = results.map((result) => {
 });
 
 const countLabel = nextCursor
-	? `Top ${rows.length} results`
-	: `${rows.length} ${rows.length === 1 ? "result" : "results"}`;
+	? `上位 ${rows.length} 件を表示`
+	: `${rows.length} 件の記事が見つかりました`;
 ---
 
 <Base
-	title={query ? `Search: ${query}` : "Search"}
-	description="Search blog posts"
+	title={query ? `検索結果：「${query}」` : "記事を検索"}
+	description="『未来にモテるITライフ』の放送アーカイブから記事を検索します。"
 >
 	<header class="band intro">
 		<div class="frame">
-			<p class="eyebrow">Search</p>
-			<h1 class="intro__title">What are you looking for?</h1>
+			<p class="eyebrow">SEARCH</p>
+			<h1 class="intro__title">記事を検索</h1>
 			<form
 				method="get"
 				action="/search"
 				role="search"
-				aria-label="Posts"
+				aria-label="記事検索"
 				class="search-form"
 			>
-				<label for="search-query" class="sr-only">Search posts</label>
+				<label for="search-query" class="sr-only">キーワードで記事を検索</label>
 				<div class="search-field">
 					<svg
 						class="search-field__icon"
 						viewBox="0 0 24 24"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="1.75"
+						stroke-width="1.8"
 						stroke-linecap="round"
 						stroke-linejoin="round"
 						aria-hidden="true"
@@ -87,17 +80,17 @@ const countLabel = nextCursor
 						type="search"
 						name="q"
 						value={query}
-						placeholder="Search posts"
+						placeholder="キーワードを入力（例：AI、Cloudflare、キャリア）"
 						autofocus={!query}
 					/>
-					<button type="submit" class="btn search-field__submit">Search</button>
+					<button type="submit" class="btn search-field__submit">検索</button>
 				</div>
 			</form>
 			{
 				!query && (
 					<p class="search-hint">
-						Searches post titles and full text. Not sure where to start?{" "}
-						<a href="/posts">Browse all posts</a>.
+						記事のタイトルや本文から全文検索できます。一覧から探す場合は{" "}
+						<a href="/posts">すべての記事一覧</a> をご覧ください。
 					</p>
 				)
 			}
@@ -110,22 +103,24 @@ const countLabel = nextCursor
 				<div class="frame">
 					{searchUnavailable ? (
 						<div class="empty-state">
-							<h2 class="empty-state__title">Search isn't available right now</h2>
-							<p class="empty-state__text">Please try again later.</p>
+							<h2 class="empty-state__title">現在検索をご利用いただけません</h2>
+							<p class="empty-state__text">
+								しばらく時間をおいてから再度お試しください。
+							</p>
 						</div>
 					) : rows.length > 0 ? (
 						<>
 							<div class="section-head">
 								<p class="search-summary">
-									<strong>{countLabel}</strong> for “{query}”
+									「<strong>{query}</strong>」の検索結果：{countLabel}
 								</p>
 								<a href="/posts" class="arrow-link">
-									All posts
+									記事一覧へ
 									<svg
 										viewBox="0 0 24 24"
 										fill="none"
 										stroke="currentColor"
-										stroke-width="1.75"
+										stroke-width="1.8"
 										stroke-linecap="round"
 										stroke-linejoin="round"
 										aria-hidden="true"
@@ -160,7 +155,7 @@ const countLabel = nextCursor
 											viewBox="0 0 24 24"
 											fill="none"
 											stroke="currentColor"
-											stroke-width="1.75"
+											stroke-width="1.8"
 											stroke-linecap="round"
 											stroke-linejoin="round"
 											aria-hidden="true"
@@ -174,14 +169,15 @@ const countLabel = nextCursor
 						</>
 					) : (
 						<div class="empty-state">
-							<h2 class="empty-state__title">No results for “{query}”</h2>
+							<h2 class="empty-state__title">
+								「{query}」に一致する記事がありません
+							</h2>
 							<p class="empty-state__text">
-								Check the spelling, try fewer or different words, or browse
-								every post instead.
+								別のキーワードで試すか、記事一覧からお探しください。
 							</p>
 							<div class="empty-state__actions">
 								<a href="/posts" class="btn btn--ghost">
-									Browse all posts
+									記事一覧を見る
 								</a>
 							</div>
 						</div>
@@ -195,7 +191,7 @@ const countLabel = nextCursor
 <style>
 	.search-form {
 		max-width: 640px;
-		margin-top: var(--spacing-8);
+		margin-top: var(--spacing-6);
 	}
 
 	.search-field {
@@ -204,10 +200,10 @@ const countLabel = nextCursor
 
 	.search-field__icon {
 		position: absolute;
-		inset-inline-start: 20px;
+		inset-inline-start: 18px;
 		top: 50%;
-		width: 20px;
-		height: 20px;
+		width: 19px;
+		height: 19px;
 		translate: 0 -50%;
 		color: var(--color-muted);
 		pointer-events: none;
@@ -216,9 +212,9 @@ const countLabel = nextCursor
 	.search-field__input {
 		display: block;
 		width: 100%;
-		height: 56px;
+		height: 52px;
 		padding-block: 0;
-		padding-inline: 52px 112px;
+		padding-inline: 48px 96px;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-full);
 		background: var(--color-surface);
@@ -237,20 +233,13 @@ const countLabel = nextCursor
 		color: var(--color-muted);
 	}
 
-	.search-field__input::-webkit-search-cancel-button {
-		margin-inline-start: var(--spacing-2);
-		filter: grayscale(1);
-		cursor: pointer;
-	}
-
 	.search-field__input:hover {
 		border-color: var(--color-border-strong);
 	}
 
-	/* Transparent rather than none so forced-colors mode still draws a ring */
 	.search-field__input:focus {
 		outline: 2px solid transparent;
-		border-color: var(--color-muted);
+		border-color: var(--color-brand);
 		box-shadow:
 			0 0 0 3px var(--color-brand-ring),
 			var(--shadow-sm);
@@ -266,7 +255,7 @@ const countLabel = nextCursor
 	.search-hint {
 		max-width: 640px;
 		margin-top: var(--spacing-4);
-		padding-inline: var(--spacing-5);
+		padding-inline: var(--spacing-3);
 		font-size: var(--font-size-sm);
 		color: var(--color-muted);
 	}
@@ -274,19 +263,19 @@ const countLabel = nextCursor
 	.search-summary {
 		min-width: 0;
 		font-size: var(--font-size-sm);
-		color: var(--color-muted);
+		color: var(--color-text-secondary);
 		overflow-wrap: anywhere;
 	}
 
 	.search-summary strong {
-		font-weight: 500;
+		font-weight: 700;
 		color: var(--color-text);
 	}
 
 	.results {
 		counter-reset: result;
 		list-style: none;
-		padding: var(--card-padding);
+		padding: 6px;
 		border-radius: var(--radius-xl);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-card);
@@ -309,7 +298,8 @@ const countLabel = nextCursor
 		content: counter(result, decimal-leading-zero) / "";
 		font-family: var(--font-mono);
 		font-size: var(--font-size-label);
-		color: var(--color-muted);
+		font-weight: 600;
+		color: var(--color-brand);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -343,7 +333,7 @@ const countLabel = nextCursor
 
 	.result__title {
 		font-size: var(--font-size-lg);
-		line-height: var(--leading-snug);
+		line-height: 1.45;
 	}
 
 	.result__link {
@@ -351,7 +341,6 @@ const countLabel = nextCursor
 		text-decoration: none;
 	}
 
-	/* Stretch the link over the whole row; the focus ring is drawn on it too */
 	.result__link::after {
 		content: "";
 		position: absolute;
@@ -375,7 +364,7 @@ const countLabel = nextCursor
 		overflow: hidden;
 		max-width: 72ch;
 		font-size: var(--font-size-sm);
-		line-height: var(--leading-normal);
+		line-height: 1.65;
 		color: var(--color-text-secondary);
 	}
 
@@ -405,24 +394,14 @@ const countLabel = nextCursor
 	}
 
 	.result:hover .result__arrow {
-		color: var(--color-text);
+		color: var(--color-brand);
 		translate: 2px 0;
 	}
 
-	.result__arrow:dir(rtl) {
-		scale: -1 1;
-	}
-
-	.result:hover .result__arrow:dir(rtl) {
-		translate: -2px 0;
-	}
-
-	/* FTS wraps matched terms in <mark> */
 	.results :global(mark) {
 		padding-inline: 2px;
 		border-radius: 3px;
-		background: var(--color-fill-strong);
-		background: color-mix(in srgb, var(--color-text) 10%, transparent);
+		background: var(--color-brand-soft);
 		color: var(--color-text);
 		-webkit-box-decoration-break: clone;
 		box-decoration-break: clone;

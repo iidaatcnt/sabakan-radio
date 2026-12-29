@@ -1,7 +1,6 @@
 ---
 import type { ContentEntry, InferCollectionData } from "emdash";
 import { Image } from "emdash/ui";
-import Byline from "./Byline.astro";
 import { formatDate } from "../utils/locale";
 import { formatReadingTime, getReadingTime } from "../utils/reading-time";
 
@@ -11,7 +10,7 @@ interface Props {
 	/** card: grid tile. feature: large split card. row: archive list item. */
 	variant?: "card" | "feature" | "row";
 	headingLevel?: 2 | 3;
-	/** Load the image eagerly; use for the largest image above the fold. */
+	/** Load the image eagerly; use for above-the-fold cards. */
 	priority?: boolean;
 }
 
@@ -26,16 +25,15 @@ const {
 const Heading = `h${headingLevel}` as const;
 const href = `/posts/${post.id}`;
 const titleId = `post-${variant}-${post.id}`;
-const title = post.data.title || "Untitled";
+const title = post.data.title || "無題の記事";
 const publishedAt = post.data.publishedAt ?? null;
 const readingTime = formatReadingTime(getReadingTime(post.data.content));
-const bylines = post.data.bylines ?? [];
 const visibleTags = tags.slice(0, variant === "card" ? 2 : 3);
 
 const sizes = {
-	card: "(min-width: 1080px) 360px, (min-width: 700px) 45vw, 100vw",
+	card: "(min-width: 1080px) 380px, (min-width: 640px) 48vw, 100vw",
 	feature: "(min-width: 900px) 640px, 100vw",
-	row: "(min-width: 720px) 240px, 120px",
+	row: "(min-width: 720px) 260px, 130px",
 }[variant];
 ---
 
@@ -51,7 +49,47 @@ const sizes = {
 					/>
 				</div>
 			) : (
-				<div class="post__placeholder" />
+				<div class="post__fallback">
+					<svg
+						class="post__fallback-waves"
+						viewBox="0 0 220 140"
+						fill="none"
+						xmlns="http://www.w3.org/2000/svg"
+						aria-hidden="true"
+					>
+						<circle
+							cx="204"
+							cy="126"
+							r="112"
+							stroke="#BFE8D8"
+							stroke-opacity="0.16"
+							stroke-width="2"
+						/>
+						<circle
+							cx="204"
+							cy="126"
+							r="80"
+							stroke="#2EE6A8"
+							stroke-opacity="0.24"
+							stroke-width="2"
+						/>
+						<circle
+							cx="204"
+							cy="126"
+							r="48"
+							stroke="#2EE6A8"
+							stroke-opacity="0.4"
+							stroke-width="2"
+						/>
+						<circle cx="204" cy="126" r="10" fill="#2EE6A8" fill-opacity="0.7" />
+					</svg>
+					<span class="post__fallback-badge">
+						<span class="post__fallback-dot"></span>
+						stand.fm アーカイブ
+					</span>
+					<p class="post__fallback-title">{title}</p>
+					<span class="post__fallback-show">未来にモテるITライフ</span>
+				</div>
 			)
 		}
 	</a>
@@ -61,7 +99,7 @@ const sizes = {
 				{
 					publishedAt && (
 						<time datetime={publishedAt.toISOString()}>
-							{formatDate(publishedAt, "short")}
+							{formatDate(publishedAt, "long")}
 						</time>
 					)
 				}
@@ -77,47 +115,37 @@ const sizes = {
 					</p>
 				)
 			}
+		</a>
+		<div class="post__footer">
 			{
-				variant === "feature" && (
-					<span class="post__cta arrow-link" aria-hidden="true">
-						Read article
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.75"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						>
-							<path d="M5 12h14" />
-							<path d="m12 5 7 7-7 7" />
-						</svg>
-					</span>
+				visibleTags.length > 0 && (
+					<ul class="chips post__tags" aria-label="タグ">
+						{visibleTags.map((tag) => (
+							<li>
+								<a href={`/tag/${tag.slug}`} class="chip">
+									{tag.label}
+								</a>
+							</li>
+						))}
+					</ul>
 				)
 			}
-		</a>
-		{
-			(bylines.length > 0 || visibleTags.length > 0) && (
-				<div class="post__footer">
-					<Byline
-						bylines={bylines}
-						max={variant === "card" ? 1 : 2}
-						size={variant === "feature" ? "sm" : "xs"}
-					/>
-					{visibleTags.length > 0 && (
-						<ul class="chips post__tags" aria-label="Tags">
-							{visibleTags.map((tag) => (
-								<li>
-									<a href={`/tag/${tag.slug}`} class="chip">
-										{tag.label}
-									</a>
-								</li>
-							))}
-						</ul>
-					)}
-				</div>
-			)
-		}
+			<a href={href} class="post__cta" aria-label={`「${title}」を読む`}>
+				記事を読む
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14"></path>
+					<path d="m12 5 7 7-7 7"></path>
+				</svg>
+			</a>
+		</div>
 	</div>
 </article>
 
@@ -127,9 +155,11 @@ const sizes = {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
+		overflow: hidden;
 		transition:
+			transform var(--transition-base),
 			box-shadow var(--transition-base),
-			outline-color var(--transition-fast);
+			border-color var(--transition-fast);
 	}
 
 	.post:has(.post__link:focus-visible) {
@@ -143,27 +173,18 @@ const sizes = {
 		}
 	}
 
-	/* Media */
+	/* Media: exact 1200x630 (~1.9:1) ratio so title-card thumbnails never crop */
 	.post__media {
 		position: relative;
 		display: block;
 		overflow: hidden;
-		aspect-ratio: 16 / 10;
-		border-radius: var(--radius-lg);
-		background: var(--color-fill);
-	}
-
-	.post__media::after {
-		content: "";
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		outline: 1px solid var(--color-media-outline);
-		outline-offset: -1px;
-		pointer-events: none;
+		aspect-ratio: 1200 / 630;
+		background: var(--radio-deep-start);
+		text-decoration: none;
 	}
 
 	.post__image {
+		width: 100%;
 		height: 100%;
 	}
 
@@ -173,26 +194,92 @@ const sizes = {
 		height: 100%;
 		max-height: none;
 		object-fit: cover;
-		transition: scale 500ms var(--ease-out);
+		transition: scale 450ms var(--ease-out);
 	}
 
-	.post:has(.post__link:hover, .post__media:hover) .post__image :global(img) {
-		scale: 1.03;
+	.post:hover .post__image :global(img) {
+		scale: 1.025;
 	}
 
-	.post__placeholder {
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(
-			circle,
-			var(--color-border-strong) 1px,
-			transparent 1.5px
+	/* Fallback cover matching the deep-green × emerald radio thumbnails */
+	.post__fallback {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		width: 100%;
+		height: 100%;
+		padding: 1rem 1.15rem;
+		background: linear-gradient(
+			135deg,
+			var(--radio-deep-start) 0%,
+			var(--radio-deep-mid) 52%,
+			var(--radio-deep-end) 100%
 		);
-		background-size: 14px 14px;
-		mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
+		color: #ffffff;
+		overflow: hidden;
 	}
 
-	/* Text */
+	.post__fallback-waves {
+		position: absolute;
+		inset-inline-end: 0;
+		bottom: 0;
+		width: 68%;
+		height: auto;
+		pointer-events: none;
+	}
+
+	.post__fallback-badge {
+		position: relative;
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: rgb(7 51 42 / 0.55);
+		border: 1px solid rgb(46 230 168 / 0.32);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		color: var(--radio-mint);
+	}
+
+	.post__fallback-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--radio-emerald);
+		box-shadow: 0 0 8px var(--radio-emerald);
+	}
+
+	.post__fallback-title {
+		position: relative;
+		z-index: 1;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		padding-inline-start: 0.7rem;
+		border-inline-start: 3px solid var(--radio-emerald);
+		font-size: 0.9375rem;
+		font-weight: 700;
+		line-height: 1.45;
+		color: #ffffff;
+		max-width: 92%;
+	}
+
+	.post__fallback-show {
+		position: relative;
+		z-index: 1;
+		font-size: 0.72rem;
+		font-weight: 500;
+		color: var(--radio-mint);
+		opacity: 0.88;
+	}
+
+	/* Card Body */
 	.post__body {
 		display: flex;
 		flex: 1;
@@ -203,7 +290,7 @@ const sizes = {
 	.post__link {
 		display: flex;
 		flex-direction: column;
-		gap: var(--spacing-2);
+		gap: 0.45rem;
 		color: inherit;
 		text-decoration: none;
 	}
@@ -212,28 +299,32 @@ const sizes = {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		column-gap: var(--spacing-2);
+		column-gap: 0.5rem;
 		font-size: var(--font-size-xs);
 		color: var(--color-muted);
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Trailing separators, so a wrapped line never starts with a dot */
 	.post__meta > :not(:last-child)::after {
 		content: "·";
 		content: "·" / "";
-		margin-inline-start: var(--spacing-2);
+		margin-inline-start: 0.5rem;
 	}
 
 	.post__title {
-		font-size: var(--font-size-lg);
-		line-height: var(--leading-snug);
+		font-size: 1.03125rem;
+		font-weight: 700;
+		line-height: 1.48;
 		color: var(--color-text);
-		text-decoration-line: underline;
-		text-decoration-thickness: 1px;
-		text-decoration-color: transparent;
-		text-underline-offset: 0.18em;
-		transition: text-decoration-color var(--transition-fast);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		transition: color var(--transition-fast);
+	}
+
+	.post:hover .post__title {
+		color: var(--color-brand);
 	}
 
 	.post__excerpt {
@@ -241,12 +332,11 @@ const sizes = {
 		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
-		font-size: var(--font-size-sm);
-		line-height: var(--leading-normal);
+		font-size: 0.875rem;
+		line-height: 1.68;
 		color: var(--color-text-secondary);
 	}
 
-	/* Inline editing needs the whole excerpt, not the clamped preview */
 	.post__excerpt[data-emdash-editing] {
 		display: block;
 		-webkit-line-clamp: unset;
@@ -258,192 +348,113 @@ const sizes = {
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--spacing-3);
+		gap: 0.5rem 0.75rem;
 		margin-top: auto;
 	}
 
-	.post__footer > * {
-		min-width: 0;
-		max-width: 100%;
-	}
-
 	.post__tags {
-		gap: var(--spacing-1);
+		gap: 6px;
+		min-width: 0;
 	}
 
-	/* Card: grid tile with inset media */
+	.post__cta {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin-inline-start: auto;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--color-brand);
+		text-decoration: none;
+		white-space: nowrap;
+		transition: color var(--transition-fast);
+	}
+
+	.post__cta:hover {
+		color: var(--color-brand-hover);
+	}
+
+	.post__cta svg {
+		width: 14px;
+		height: 14px;
+		transition: translate var(--transition-fast);
+	}
+
+	.post:hover .post__cta svg {
+		translate: 3px 0;
+	}
+
+	/* Card variant */
 	.post--card {
-		padding: var(--card-padding);
 		border-radius: var(--radius-xl);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-card);
 	}
 
-	.post--card:has(.post__link:hover, .post__media:hover) {
+	.post--card:hover {
+		transform: translateY(-2px);
 		box-shadow: var(--shadow-card-hover);
 	}
 
-	.post--card:has(.post__link:focus-visible) {
-		outline-offset: 3px;
+	.post--card .post__media {
+		border-bottom: 1px solid var(--color-border-subtle);
 	}
 
 	.post--card .post__link {
-		padding: var(--spacing-4) var(--spacing-3) var(--spacing-4);
+		padding: 1rem 1.125rem 0.75rem;
 	}
 
-	/* Stacked, so footers line up across a row whatever their content */
 	.post--card .post__footer {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--spacing-3);
-		padding: 0 var(--spacing-3) var(--spacing-3);
-	}
-
-	/* Feature: large split card */
-	.post--feature {
-		display: grid;
-		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-		padding: var(--card-padding);
-		border-radius: var(--radius-xl);
-		background: var(--color-surface);
-		box-shadow: var(--shadow-card);
-	}
-
-	.post--feature:has(.post__link:hover, .post__media:hover) {
-		box-shadow: var(--shadow-card-hover);
-	}
-
-	.post--feature:has(.post__link:focus-visible) {
-		outline-offset: 3px;
-	}
-
-	.post--feature .post__media {
-		aspect-ratio: 4 / 3;
-	}
-
-	.post--feature .post__body {
-		justify-content: center;
-		gap: var(--spacing-8);
-		padding: clamp(1.5rem, 1rem + 2vw, 3rem);
-	}
-
-	.post--feature .post__link {
-		gap: var(--spacing-4);
-	}
-
-	.post--feature .post__meta {
-		font-size: var(--font-size-sm);
-	}
-
-	.post--feature .post__title {
-		font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
-		line-height: var(--leading-tight);
-		font-weight: var(--font-weight-display);
-		letter-spacing: var(--tracking-tight);
-	}
-
-	.post--feature .post__excerpt {
-		-webkit-line-clamp: 3;
-		font-size: var(--font-size-lg);
-	}
-
-	.post--feature .post__cta {
-		margin-top: var(--spacing-2);
-		color: var(--color-text);
-	}
-
-	.post--feature:has(.post__link:hover) .post__cta :global(svg) {
-		translate: 2px 0;
-	}
-
-	.post--feature:has(.post__link:hover) .post__cta :global(svg:dir(rtl)) {
-		translate: -2px 0;
-	}
-
-	.post--feature .post__footer {
-		margin-top: 0;
-		padding-top: var(--spacing-6);
+		padding: 0.65rem 1.125rem 1rem;
 		border-top: 1px solid var(--color-border-subtle);
 	}
 
-	/* Row: archive list item with an end-side thumbnail */
+	/* Row variant (kept for compact archive views if needed) */
 	.post--row {
-		--avatar-ring: var(--color-bg);
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) clamp(7.5rem, 24%, 15rem);
+		grid-template-columns: minmax(0, 1fr) 220px;
 		align-items: start;
-		gap: var(--spacing-8);
-		padding-block: var(--spacing-8);
-		border-radius: var(--radius-lg);
+		gap: var(--spacing-6);
+		padding-block: var(--spacing-6);
+		border-radius: 0;
 	}
 
 	.post--row .post__media {
 		grid-column: 2;
 		grid-row: 1;
+		border-radius: var(--radius-lg);
+		box-shadow: inset 0 0 0 1px var(--color-media-outline);
 	}
 
 	.post--row .post__body {
 		grid-column: 1;
 		grid-row: 1;
-		gap: var(--spacing-4);
-		max-width: 44rem;
+		gap: var(--spacing-3);
 	}
 
 	.post--row .post__title {
 		font-size: var(--font-size-xl);
 	}
 
-	.post--row .post__excerpt {
-		font-size: var(--font-size-base);
-	}
-
-	.post--row:has(.post__link:hover) .post__title {
-		text-decoration-color: currentColor;
-	}
-
 	.post--row .post__footer {
 		justify-content: flex-start;
-		column-gap: var(--spacing-4);
+		padding-top: var(--spacing-1);
 	}
 
-	@media (max-width: 900px) {
-		.post--feature {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
-		.post--feature .post__media {
-			aspect-ratio: 16 / 9;
-		}
-
-		.post--feature .post__body {
-			padding: var(--spacing-6) var(--spacing-4) var(--spacing-4);
-		}
-	}
-
-	@media (max-width: 560px) {
+	@media (max-width: 640px) {
 		.post--row {
-			grid-template-columns: minmax(0, 1fr) 6rem;
-			gap: var(--spacing-4);
-			padding-block: var(--spacing-6);
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--spacing-3);
 		}
 
 		.post--row .post__media {
-			aspect-ratio: 1;
+			grid-column: 1;
+			grid-row: 1;
 		}
 
-		.post--row .post__title {
-			font-size: var(--font-size-lg);
-		}
-
-		.post--row .post__excerpt {
-			font-size: var(--font-size-sm);
-		}
-	}
-
-	@media (max-width: 400px) {
-		.post--row {
-			grid-template-columns: minmax(0, 1fr) 4.5rem;
-			gap: var(--spacing-3);
+		.post--row .post__body {
+			grid-column: 1;
+			grid-row: 2;
 		}
 	}
 </style>

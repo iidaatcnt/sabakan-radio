@@ -59,8 +59,15 @@ export function getReadingTime(content: PortableTextBlock[] | undefined): number
 }
 
 /**
- * Format reading time for display
+ * Format compact reading time for cards and metadata
  */
 export function formatReadingTime(minutes: number): string {
-	return `${minutes} min read`;
+	return `約${minutes}分`;
+}
+
+/**
+ * Format full reading time for article headers
+ */
+export function formatReadingTimeLong(minutes: number): string {
+	return `約${minutes}分で読めます`;
 }

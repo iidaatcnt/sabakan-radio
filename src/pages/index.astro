@@ -8,14 +8,13 @@ import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
-// Limit to what we render (1 featured + 6 grid). The DB does the slicing
-// instead of fetching every post and discarding the tail in JS.
-const POSTS_PER_PAGE = 7;
+// Balanced 3x2 grid on PC (2x3 on tablet), +1 lookahead for "すべての記事を見る"
+const POSTS_PER_PAGE = 6;
 
 const [{ entries: posts, cacheHint }, settings] = await Promise.all([
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
-		limit: POSTS_PER_PAGE + 1, // +1 to detect "view all" need
+		limit: POSTS_PER_PAGE + 1,
 	}),
 	getSiteSettings(),
 ]);
@@ -23,36 +22,16 @@ const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-// Trim the lookahead post used to detect overflow
 const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
 const hasMorePosts = posts.length > POSTS_PER_PAGE;
 
-// Find the first post with a featured image for the hero
-const featuredPost = visiblePosts.find((p) => p.data.featured_image);
-const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
+const tagsByEntry = await getTermsForEntries(
+	"posts",
+	visiblePosts.map((p) => p.data.id),
+	"tag",
+);
 
-// Get remaining posts (exclude featured if found, limit to 6 for grid)
-const gridPosts = visiblePosts
-	.filter((_, i) => i !== featuredIndex)
-	.slice(0, 6);
-
-// Single batched query for tags across the featured post + grid posts.
-// Avoids the N+1 pattern of calling getEntryTerms() per entry.
-// Bylines are already hydrated on entry.data.bylines by getEmDashCollection.
-const tagEntryIds = [
-	...(featuredPost ? [featuredPost.data.id] : []),
-	...gridPosts.map((p) => p.data.id),
-];
-const tagsByEntry = await getTermsForEntries("posts", tagEntryIds, "tag");
-
-const featuredTags = featuredPost
-	? (tagsByEntry.get(featuredPost.data.id) ?? []).map((t) => ({
-			slug: t.slug,
-			label: t.label,
-		}))
-	: [];
-
-const gridPostsWithTags = gridPosts.map((post) => ({
+const postsWithTags = visiblePosts.map((post) => ({
 	post,
 	tags: (tagsByEntry.get(post.data.id) ?? []).map((t) => ({
 		slug: t.slug,
@@ -62,133 +41,354 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 ---
 
 <Base title={siteTitle} description={siteTagline}>
-	<header class="band intro">
-		<div class="frame home-intro">
-			<div>
-				<p class="eyebrow">Blog</p>
-				<h1 class="intro__title">{siteTitle}</h1>
-				{siteTagline && <p class="intro__subtitle">{siteTagline}</p>}
-			</div>
-			<a
-				href="/rss.xml"
-				type="application/rss+xml"
-				class="btn btn--ghost btn--sm home-intro__rss"
-			>
+	<section class="band hero-band" aria-label="番組紹介">
+		<div class="frame">
+			<div class="hero-card">
 				<svg
-					viewBox="0 0 24 24"
+					class="hero-card__waves"
+					viewBox="0 0 320 220"
 					fill="none"
-					stroke="currentColor"
-					stroke-width="1.75"
-					stroke-linecap="round"
-					stroke-linejoin="round"
+					xmlns="http://www.w3.org/2000/svg"
 					aria-hidden="true"
 				>
-					<path d="M4 11a9 9 0 0 1 9 9"></path>
-					<path d="M4 4a16 16 0 0 1 16 16"></path>
-					<circle cx="5" cy="19" r="1"></circle>
+					<circle
+						cx="296"
+						cy="204"
+						r="192"
+						stroke="#BFE8D8"
+						stroke-opacity="0.11"
+						stroke-width="1.5"
+					/>
+					<circle
+						cx="296"
+						cy="204"
+						r="146"
+						stroke="#2EE6A8"
+						stroke-opacity="0.18"
+						stroke-width="1.5"
+					/>
+					<circle
+						cx="296"
+						cy="204"
+						r="100"
+						stroke="#2EE6A8"
+						stroke-opacity="0.28"
+						stroke-width="1.75"
+					/>
+					<circle
+						cx="296"
+						cy="204"
+						r="54"
+						stroke="#2EE6A8"
+						stroke-opacity="0.45"
+						stroke-width="2"
+					/>
+					<circle cx="296" cy="204" r="12" fill="#2EE6A8" fill-opacity="0.7" />
 				</svg>
-				RSS feed
-			</a>
+
+				<div class="hero-card__content">
+					<p class="hero-badge">
+						<span class="hero-badge__dot" aria-hidden="true"></span>
+						<span>stand.fm アーカイブ</span>
+					</p>
+					<h1 class="hero-card__title">{siteTitle}</h1>
+					{siteTagline && <p class="hero-card__lead">{siteTagline}</p>}
+				</div>
+
+				<div class="hero-card__actions">
+					<a href="/posts" class="hero-btn hero-btn--primary">
+						記事一覧を見る
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M5 12h14"></path>
+							<path d="m12 5 7 7-7 7"></path>
+						</svg>
+					</a>
+					<a
+						href="/rss.xml"
+						type="application/rss+xml"
+						class="hero-btn hero-btn--glass"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M4 11a9 9 0 0 1 9 9"></path>
+							<path d="M4 4a16 16 0 0 1 16 16"></path>
+							<circle cx="5" cy="19" r="1.25"></circle>
+						</svg>
+						RSS購読
+					</a>
+				</div>
+			</div>
 		</div>
-	</header>
+	</section>
 
 	{
-		posts.length === 0 ? (
+		postsWithTags.length === 0 ? (
 			<section class="band section">
 				<div class="frame">
 					<div class="empty-state">
-						<h2 class="empty-state__title">No posts yet</h2>
+						<h2 class="empty-state__title">まだ記事がありません</h2>
 						<p class="empty-state__text">
-							Create your first post in the admin panel.
+							管理画面から最初の放送アーカイブを公開しましょう。
 						</p>
 						<div class="empty-state__actions">
 							<a href="/_emdash/admin/content/posts/new" class="btn">
-								Create a post
+								記事を作成する
 							</a>
 						</div>
 					</div>
 				</div>
 			</section>
 		) : (
-			<>
-				{featuredPost && (
-					<section class="band section">
-						<div class="frame">
+			<section class="band section" aria-labelledby="latest-posts">
+				<div class="frame">
+					<div class="section-head">
+						<h2 id="latest-posts" class="section-head__title">
+							最新の放送アーカイブ
+						</h2>
+						<a href="/posts" class="arrow-link">
+							すべての記事を見る
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M5 12h14" />
+								<path d="m12 5 7 7-7 7" />
+							</svg>
+						</a>
+					</div>
+					<div class="post-grid">
+						{postsWithTags.map(({ post, tags }, index) => (
 							<PostCard
-								post={featuredPost}
-								tags={featuredTags}
-								variant="feature"
-								headingLevel={2}
-								priority
+								post={post}
+								tags={tags}
+								variant="card"
+								headingLevel={3}
+								priority={index < 3}
 							/>
+						))}
+					</div>
+					{hasMorePosts && (
+						<div class="home-more">
+							<a href="/posts" class="btn btn--ghost">
+								すべての放送アーカイブを見る
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="m12 5 7 7-7 7" />
+								</svg>
+							</a>
 						</div>
-					</section>
-				)}
-
-				{gridPostsWithTags.length > 0 && (
-					<section class="band section" aria-labelledby="latest-posts">
-						<div class="frame">
-							<div class="section-head">
-								<h2 id="latest-posts" class="section-head__title">
-									Latest posts
-								</h2>
-								{hasMorePosts && (
-									<a href="/posts" class="arrow-link">
-										View all<span class="sr-only"> posts</span>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.75"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M5 12h14" />
-											<path d="m12 5 7 7-7 7" />
-										</svg>
-									</a>
-								)}
-							</div>
-							<div class="post-grid">
-								{gridPostsWithTags.map(({ post, tags }) => (
-									<PostCard
-										post={post}
-										tags={tags}
-										variant="card"
-										headingLevel={3}
-									/>
-								))}
-							</div>
-						</div>
-					</section>
-				)}
-			</>
+					)}
+				</div>
+			</section>
 		)
 	}
 </Base>
 
 <style>
-	.home-intro {
+	.hero-band {
+		padding-block: clamp(1rem, 0.75rem + 0.9vw, 1.5rem);
+	}
+
+	.hero-card {
+		position: relative;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: end;
-		gap: var(--spacing-6) var(--spacing-8);
+		gap: var(--spacing-5) var(--spacing-8);
+		padding: clamp(1.35rem, 1rem + 1.4vw, 2.1rem)
+			clamp(1.25rem, 1rem + 1.8vw, 2.5rem);
+		border-radius: var(--radius-xl);
+		background:
+			radial-gradient(
+				ellipse 55% 85% at 88% 95%,
+				rgb(46 230 168 / 0.2),
+				transparent 70%
+			),
+			linear-gradient(
+				135deg,
+				var(--radio-deep-start) 0%,
+				var(--radio-deep-mid) 52%,
+				var(--radio-deep-end) 100%
+			);
+		box-shadow:
+			inset 0 0 0 1px rgb(191 232 216 / 0.14),
+			0 16px 36px -18px rgb(7 51 42 / 0.45);
+		color: #ffffff;
+		overflow: hidden;
 	}
 
-	/* Lifts the pill from the line box's bottom onto the last line's baseline */
-	.home-intro__rss {
-		margin-block-end: var(--spacing-2);
+	.hero-card__waves {
+		position: absolute;
+		inset-inline-end: 0;
+		bottom: 0;
+		width: min(56%, 320px);
+		height: auto;
+		pointer-events: none;
 	}
 
-	@media (max-width: 720px) {
-		.home-intro {
+	.hero-card__content {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		min-width: 0;
+	}
+
+	.hero-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		align-self: flex-start;
+		padding: 4px 12px;
+		border-radius: var(--radius-full);
+		background: rgb(7 51 42 / 0.62);
+		border: 1px solid rgb(46 230 168 / 0.34);
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		color: var(--radio-mint);
+	}
+
+	.hero-badge__dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 999px;
+		background: var(--radio-emerald);
+		box-shadow: 0 0 10px var(--radio-emerald);
+	}
+
+	.hero-card__title {
+		font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.35rem);
+		font-weight: 800;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		color: #ffffff;
+	}
+
+	.hero-card__lead {
+		max-width: 56ch;
+		font-size: clamp(0.875rem, 0.82rem + 0.2vw, 0.975rem);
+		line-height: 1.65;
+		color: var(--radio-mint);
+	}
+
+	.hero-card__actions {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.hero-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 2.35rem;
+		padding: 0 1rem;
+		border-radius: var(--radius-full);
+		font-size: var(--font-size-sm);
+		font-weight: 700;
+		line-height: 1;
+		text-decoration: none;
+		white-space: nowrap;
+		transition:
+			background-color var(--transition-fast),
+			border-color var(--transition-fast),
+			transform var(--transition-fast);
+	}
+
+	.hero-btn svg {
+		width: 15px;
+		height: 15px;
+		flex-shrink: 0;
+	}
+
+	.hero-btn--primary {
+		background: var(--radio-emerald);
+		color: #05261e;
+		box-shadow: 0 4px 16px -4px rgb(46 230 168 / 0.55);
+	}
+
+	.hero-btn--primary:hover {
+		background: #5cf0bf;
+		color: #042019;
+	}
+
+	.hero-btn--glass {
+		background: rgb(255 255 255 / 0.1);
+		color: #e9f5f0;
+		border: 1px solid rgb(191 232 216 / 0.28);
+		backdrop-filter: blur(8px);
+	}
+
+	.hero-btn--glass:hover {
+		background: rgb(255 255 255 / 0.18);
+		border-color: rgb(46 230 168 / 0.5);
+		color: #ffffff;
+	}
+
+	.home-more {
+		display: flex;
+		justify-content: center;
+		margin-top: var(--spacing-8);
+	}
+
+	@media (max-width: 820px) {
+		.hero-card {
 			grid-template-columns: minmax(0, 1fr);
+			gap: var(--spacing-4);
+		}
+	}
+
+	@media (max-width: 480px) {
+		.hero-card {
+			padding: 1.2rem 1.1rem;
 		}
 
-		.home-intro__rss {
-			justify-self: start;
-			margin-block-end: 0;
+		.hero-card__title {
+			font-size: 1.4rem;
+		}
+
+		.hero-card__lead {
+			font-size: 0.85rem;
+		}
+
+		.hero-btn {
+			min-height: 2.2rem;
+			padding: 0 0.9rem;
+			font-size: 0.8125rem;
 		}
 	}
 </style>
